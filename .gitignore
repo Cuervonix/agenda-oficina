@@ -1,0 +1,38 @@
+# Herramientas descargadas (se reinstalan con npm install)
+node_modules/
+
+# Resultado de la compilación
+dist/
+dist-ssr/
+
+# Claves y configuración local: NUNCA se suben
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*secret*
+*credential*
+service-account*.json
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# Registros y basura del sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Configuración local de Claude
+.claude/settings.local.json

@@ -1,0 +1,79 @@
+import { forwardRef } from 'react'
+import { fechaLarga, horaCorta } from '../lib/fechas.js'
+import { linkSeguro, pesos } from '../lib/plata.js'
+import { COLORES, NOMBRES } from '../lib/tipos.js'
+import FilaTarea from './FilaTarea.jsx'
+
+// Lo que hay cargado en un día, con la opción de agregar algo nuevo.
+const DetalleDia = forwardRef(function DetalleDia({ fecha, hoy, items, onAgregar, onAbrir, onAbrirVencimiento, onTildar, onPagar }, ref) {
+  const titulo = fechaLarga(fecha)
+  return (
+    <section className="detalle-dia" ref={ref} tabIndex={-1} aria-label={`Detalle del ${titulo}`}>
+      <div className="detalle-cabecera">
+        <h2>
+          {titulo.charAt(0).toUpperCase() + titulo.slice(1)}
+          {fecha === hoy && <span className="etiqueta-hoy">Hoy</span>}
+        </h2>
+        <button type="button" className="boton boton-chico" onClick={onAgregar}>
+          Agregar
+        </button>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="texto-suave detalle-vacio">No hay nada cargado este día.</p>
+      ) : (
+        <ul className="lista">
+          {items.map((it) => {
+            if (it.origen === 'vencimiento') {
+              const v = it.dato
+              const link = linkSeguro(v.link_pago)
+              return (
+                <li key={it.clave} className={v.estado === 'pagado' ? 'detalle-venc pagado' : 'detalle-venc'}>
+                  <span className="marca" style={{ '--c': COLORES.vencimiento }} aria-hidden="true" />
+                  <button type="button" className="detalle-venc-info" onClick={() => onAbrirVencimiento(v)}>
+                    <span className="fila-titulo">{v.nombre}</span>
+                    <span className="fila-meta">
+                      {['Vencimiento', v.categorias?.nombre, v.monto != null ? pesos(v.monto) : null, v.estado === 'pagado' ? 'Pagado' : 'Pendiente']
+                        .filter(Boolean)
+                        .join(' / ')}
+                    </span>
+                  </button>
+                  {v.estado === 'pendiente' && (
+                    <span className="detalle-venc-acciones">
+                      {link && (
+                        <a className="boton boton-secundario boton-chico" href={link} target="_blank" rel="noopener noreferrer">
+                          Ir a pagar
+                        </a>
+                      )}
+                      <button type="button" className="boton boton-chico" onClick={() => onPagar(v)}>
+                        Marcar pagado
+                      </button>
+                    </span>
+                  )}
+                </li>
+              )
+            }
+            if (it.tipo === 'tarea' || it.tipo === 'recordatorio') {
+              return <FilaTarea key={it.clave} tarea={it.dato} onTildar={onTildar} onAbrir={onAbrir} />
+            }
+            return (
+              <li key={it.clave}>
+                <button type="button" className="fila-cita" onClick={() => onAbrir(it.dato)} style={{ '--c': COLORES[it.tipo] }}>
+                  <span className="fila-cita-hora">{it.hora ? `${horaCorta(it.hora)} hs` : NOMBRES[it.tipo]}</span>
+                  <span className="fila-cita-info">
+                    <span className="fila-titulo">{it.titulo}</span>
+                    <span className="fila-meta">
+                      {[it.hora ? NOMBRES[it.tipo] : null, it.dato.descripcion].filter(Boolean).join(' / ')}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+})
+
+export default DetalleDia

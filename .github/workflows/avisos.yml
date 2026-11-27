@@ -1,0 +1,63 @@
+# Tarea diaria: manda los avisos de vencimientos por mail.
+# Corre todos los días a las 11:00 UTC (8:00 de Argentina). GitHub puede
+# atrasarla un rato cuando está cargado.
+# También se puede correr a mano: pestaña Actions > "Avisos de vencimientos" > Run workflow.
+#
+# Las claves salen de los Secrets del repositorio (Settings > Secrets and variables > Actions).
+# Nunca se escriben acá.
+
+name: Avisos de vencimientos
+
+on:
+  schedule:
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'normal = manda los avisos que correspondan hoy. prueba = solo manda un mail de prueba.'
+        type: choice
+        options:
+          - normal
+          - prueba
+        default: normal
+
+permissions:
+  contents: read
+  actions: write # solo para el paso que mantiene viva la tarea
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar lo necesario
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Mandar avisos
+        run: node avisos/enviar-avisos.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          APP_URL: ${{ vars.APP_URL }}
+          MODO: ${{ inputs.modo || 'normal' }}
+
+      # GitHub apaga las tareas programadas de los repositorios que pasan 60 días
+      # sin cambios. Volver a "habilitarla" todos los días evita que se apague.
+      - name: Mantener viva la tarea
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/avisos.yml/enable"
