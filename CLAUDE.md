@@ -57,7 +57,7 @@ Además manda avisos por mail a los 3 usuarios mientras un vencimiento siga sin 
 
 ## Estado
 - Etapa 0: archivos base, esqueleto de la app (que compila y corre en localhost:5173), git iniciado en la rama `main`, y `gh` instalado y conectado a la cuenta de GitHub del usuario. Ojo: en la terminal de bash hay que llamar a `gh` con la ruta completa, `"/c/Program Files/GitHub CLI/gh.exe"`. Al token de `gh` le falta el permiso `workflow`: antes de subir los archivos de GitHub Actions (Etapa 6) hay que correr `gh auth refresh -s workflow`.
-- Todavía no hay commits ni repositorio remoto.
+- Repositorio público: https://github.com/Cuervonix/agenda-oficina (rama `main`). Git está configurado solo en este repositorio con `user.name Cuervonix` y el mail privado `359675111+Cuervonix@users.noreply.github.com`. El token de `gh` ya tiene el permiso `workflow`.
 - Etapa 1: **lista**. El esquema de `supabase/001_esquema.sql` está cargado en Supabase, el registro público está apagado y los 3 usuarios existen y están en `miembros` (con alias de Gmail con "+"). Se verificó que el rol anon recibe "permission denied" en todas las tablas y en las funciones.
 - Etapa 2 (Hoy): hecha, falta que el usuario la pruebe. Muestra el almanaque, un saludo y un resumen, los vencimientos pendientes (los vencidos y los de los próximos 7 días, con "Marcar pagado" y "Deshacer"), las citas y visitas, las tareas con casilla (incluidas las pendientes de días anteriores) y las notas. El formulario está en `FormEvento.jsx` dentro de un `Modal.jsx` (`<dialog>`). Los datos se vuelven a pedir al volver a la pestaña y cada 2 minutos (`usarRecarga.js`), sin realtime.
 - Etapa 3 (Calendario): hecha, falta que el usuario la pruebe. El estado vive en la URL (`#/calendario?fecha=AAAA-MM-DD&vista=mes|anio`). Tiene la vista del mes (en la compu muestra "chips" con texto; en el celu, puntitos) y la vista del año (12 meses chiquitos). Al tocar un día se ve el detalle (`DetalleDia.jsx`: al costado en pantallas de 1100 px o más, abajo en las más chicas). El buscador (`Buscador.jsx`) llama a la función `buscar` de la base, espera 300 ms entre teclas y resalta lo encontrado sin importar tildes (`lib/texto.js`). Las semanas empiezan el lunes.
@@ -75,6 +75,12 @@ Además manda avisos por mail a los 3 usuarios mientras un vencimiento siga sin 
   - El paso de keepalive llama a `PUT /actions/workflows/avisos.yml/enable` con el `github.token` (permiso `actions: write`). La variable opcional `APP_URL` del repositorio agrega el link a la app en el mail.
   - Pantalla `#/ajustes` (link en el pie del menú y en la barra del celu): los días de aviso como píldoras para elegir varios, el aviso del mismo día, por cada persona si recibe y a qué mail, y los últimos avisos mandados.
   - Los commits se hacen con el mail privado de GitHub (`<id>+<usuario>@users.noreply.github.com`), configurado solo en este repositorio, para no publicar el mail personal.
+- Etapa 6: **lista y probada**. Llegaron el mail de prueba y el aviso real. Hizo falta `supabase/003_permisos_avisos.sql`: el rol service_role no tenía permisos, porque el 001 solo se los daba a authenticated.
+- Etapa 7 (Publicación):
+  - La app se publica en https://cuervonix.github.io/agenda-oficina/ con `.github/workflows/publicar.yml` (Pages con `build_type=workflow`). Se publica sola con cada push a `main`, salvo los cambios en avisos, supabase o .md.
+  - La URL y la clave publishable salen de las **Variables** del repositorio (`VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`). También está `APP_URL` para el link de los mails.
+  - Antes de publicar, el workflow busca `sb_secret_` seguido de caracteres en `dist` y frena si lo encuentra. No se busca el texto suelto porque supabase-js lo trae adentro.
+  - Es instalable en el celular: `public/manifest.webmanifest` y los íconos en `public/`, generados del `icono.svg` (una hoja de almanaque). No hay service worker.
 - Todas las consultas están en `src/lib/datos.js`. Las acciones que se repiten en varias pantallas (pagar con deshacer, tildar) están en `src/lib/acciones.js`.
 
 ## Diseño (tokens)
