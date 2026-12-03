@@ -7,6 +7,7 @@ import Hoy from './pages/Hoy.jsx'
 import Calendario from './pages/Calendario.jsx'
 import Vencimientos from './pages/Vencimientos.jsx'
 import Caja from './pages/Caja.jsx'
+import Recordatorios from './pages/Recordatorios.jsx'
 import Ajustes from './pages/Ajustes.jsx'
 
 function Mensaje({ titulo, children }) {
@@ -51,6 +52,7 @@ function Puerta() {
         <Route element={<Marco />}>
           <Route index element={<Hoy />} />
           <Route path="calendario" element={<Calendario />} />
+          <Route path="recordatorios" element={<Recordatorios />} />
           <Route path="vencimientos" element={<Vencimientos />} />
           <Route path="caja" element={<Caja />} />
           <Route path="ajustes" element={<Ajustes />} />

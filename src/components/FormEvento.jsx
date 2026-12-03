@@ -3,7 +3,7 @@ import { ORDEN_TIPOS, TIPOS } from '../lib/tipos.js'
 import { borrarEvento, guardarEvento, mensajeDeError } from '../lib/datos.js'
 import { hoyISO } from '../lib/fechas.js'
 
-// Formulario para cargar o editar una cita, tarea, recordatorio, visita o nota.
+// Formulario para cargar o editar una cita, tarea, anotación, visita o nota.
 export default function FormEvento({ inicial, onListo, onCancelar }) {
   const editando = Boolean(inicial?.id)
   const [tipo, setTipo] = useState(inicial?.tipo || 'tarea')

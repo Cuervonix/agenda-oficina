@@ -2,10 +2,14 @@ import { forwardRef } from 'react'
 import { fechaLarga, horaCorta } from '../lib/fechas.js'
 import { linkSeguro, pesos } from '../lib/plata.js'
 import { COLORES, NOMBRES } from '../lib/tipos.js'
+import FilaRecordatorio from './FilaRecordatorio.jsx'
 import FilaTarea from './FilaTarea.jsx'
 
 // Lo que hay cargado en un día, con la opción de agregar algo nuevo.
-const DetalleDia = forwardRef(function DetalleDia({ fecha, hoy, items, onAgregar, onAbrir, onAbrirVencimiento, onTildar, onPagar }, ref) {
+const DetalleDia = forwardRef(function DetalleDia(
+  { fecha, hoy, items, onAgregar, onAbrir, onAbrirVencimiento, onAbrirRecordatorio, onTildar, onTildarRecordatorio, onPagar },
+  ref,
+) {
   const titulo = fechaLarga(fecha)
   return (
     <section className="detalle-dia" ref={ref} tabIndex={-1} aria-label={`Detalle del ${titulo}`}>
@@ -51,6 +55,19 @@ const DetalleDia = forwardRef(function DetalleDia({ fecha, hoy, items, onAgregar
                     </span>
                   )}
                 </li>
+              )
+            }
+            if (it.origen === 'recordatorio') {
+              return (
+                <FilaRecordatorio
+                  key={it.clave}
+                  recordatorio={it.dato}
+                  hoy={hoy}
+                  mostrarFecha={false}
+                  etiqueta={NOMBRES.recordatorio_mail}
+                  onTildar={onTildarRecordatorio}
+                  onAbrir={onAbrirRecordatorio}
+                />
               )
             }
             if (it.tipo === 'tarea' || it.tipo === 'recordatorio') {

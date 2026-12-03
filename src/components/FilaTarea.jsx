@@ -1,7 +1,7 @@
 import { horaCorta } from '../lib/fechas.js'
 import { TIPOS } from '../lib/tipos.js'
 
-// Renglón de una tarea o recordatorio, con casilla para tildar.
+// Renglón de una tarea o anotación, con casilla para tildar.
 export default function FilaTarea({ tarea, onTildar, onAbrir, fecha }) {
   const t = TIPOS[tarea.tipo]
   return (
@@ -18,7 +18,7 @@ export default function FilaTarea({ tarea, onTildar, onAbrir, fecha }) {
       <button type="button" className="fila-tarea-texto" onClick={() => onAbrir(tarea)}>
         <span className="fila-titulo">{tarea.titulo}</span>
         <span className="fila-meta">
-          {[tarea.tipo === 'recordatorio' ? 'Recordatorio' : null, tarea.hora ? `${horaCorta(tarea.hora)} hs` : null, fecha || null]
+          {[tarea.tipo === 'recordatorio' ? t.nombre : null, tarea.hora ? `${horaCorta(tarea.hora)} hs` : null, fecha || null]
             .filter(Boolean)
             .join(' / ')}
         </span>

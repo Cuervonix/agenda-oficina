@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../lib/auth.jsx'
-import { deshacerPago, eventosDeHoy, marcarHecho, marcarPagado, mensajeDeError, vencimientosPendientesHasta } from '../lib/datos.js'
+import {
+  deshacerPago,
+  eventosDeHoy,
+  marcarHecho,
+  marcarPagado,
+  mensajeDeError,
+  recordatoriosPendientesHasta,
+  vencimientosPendientesHasta,
+} from '../lib/datos.js'
+import { tildarRecordatorio } from '../lib/acciones.js'
+import { seMuestraHoy } from '../lib/recordatorios.js'
 import { diasEntre, fechaCorta, fechaRelativa, horaActual, horaCorta, hoyISO, sumarDias } from '../lib/fechas.js'
 import { linkSeguro, pesos } from '../lib/plata.js'
-import { COLOR_VENCIMIENTO, TIPOS } from '../lib/tipos.js'
+import { COLOR_RECORDATORIO, COLOR_VENCIMIENTO, TIPOS } from '../lib/tipos.js'
 import { usarRecarga } from '../lib/usarRecarga.js'
 import Almanaque from '../components/Almanaque.jsx'
 import Aviso from '../components/Aviso.jsx'
+import FilaRecordatorio from '../components/FilaRecordatorio.jsx'
 import FilaTarea from '../components/FilaTarea.jsx'
+import FormRecordatorio from '../components/FormRecordatorio.jsx'
 import FormEvento from '../components/FormEvento.jsx'
 import Modal from '../components/Modal.jsx'
 import FormVencimiento from '../components/FormVencimiento.jsx'
@@ -62,6 +74,7 @@ export default function Hoy() {
   const [error, setError] = useState('')
   const [editando, setEditando] = useState(null)
   const [editandoVenc, setEditandoVenc] = useState(null)
+  const [editandoRec, setEditandoRec] = useState(null)
   const [aviso, setAviso] = useState(null)
   const cerrarAviso = useCallback(() => setAviso(null), [])
 
@@ -69,11 +82,12 @@ export default function Hoy() {
     const h = hoyISO()
     setHoy(h)
     try {
-      const [ev, vencimientos] = await Promise.all([
+      const [ev, vencimientos, recordatorios] = await Promise.all([
         eventosDeHoy(h),
         vencimientosPendientesHasta(sumarDias(h, DIAS_PROXIMOS)),
+        recordatoriosPendientesHasta(sumarDias(h, 60)),
       ])
-      setDatos({ ...ev, vencimientos })
+      setDatos({ ...ev, vencimientos, recordatorios: recordatorios.filter((r) => seMuestraHoy(r, h)) })
       setError('')
     } catch (e) {
       setError(mensajeDeError(e))
@@ -122,6 +136,7 @@ export default function Hoy() {
 
   function alTerminarForm(texto) {
     setEditando(null)
+    setEditandoRec(null)
     setAviso({ texto })
     cargar()
   }
@@ -132,10 +147,13 @@ export default function Hoy() {
   const notas = delDia.filter((e) => e.tipo === 'nota')
   const atrasadas = datos?.atrasadas ?? []
   const vencimientos = datos?.vencimientos ?? []
+  const recordatorios = datos?.recordatorios ?? []
+  const recordatoriosParaHoy = recordatorios.filter((r) => r.fecha <= hoy).length
 
   const tareasPendientes = tareas.filter((t) => !t.hecho).length + atrasadas.filter((t) => !t.hecho).length
   const partesResumen = []
   if (citas.length) partesResumen.push(plural(citas.length, 'cita', 'citas'))
+  if (recordatoriosParaHoy) partesResumen.push(plural(recordatoriosParaHoy, 'recordatorio', 'recordatorios'))
   if (tareasPendientes) partesResumen.push(plural(tareasPendientes, 'tarea pendiente', 'tareas pendientes'))
   if (vencimientos.length) partesResumen.push(plural(vencimientos.length, 'vencimiento cerca', 'vencimientos cerca'))
   const resumen = partesResumen.length
@@ -216,6 +234,32 @@ export default function Hoy() {
             )}
           </Bloque>
 
+          <Bloque titulo="Recordatorios" color={COLOR_RECORDATORIO} cantidad={recordatorios.length}>
+            {recordatorios.length === 0 ? (
+              <Vacio
+                texto="No hay recordatorios para hoy."
+                accion={
+                  <button type="button" className="boton-texto" onClick={() => setEditandoRec({ fecha: hoy })}>
+                    Agregar un recordatorio
+                  </button>
+                }
+              />
+            ) : (
+              <ul className="lista">
+                {recordatorios.map((r) => (
+                  <FilaRecordatorio
+                    key={r.id}
+                    recordatorio={r}
+                    hoy={hoy}
+                    mostrarFecha={false}
+                    onTildar={(x) => tildarRecordatorio(x, { recargar: cargar, avisar: setAviso })}
+                    onAbrir={setEditandoRec}
+                  />
+                ))}
+              </ul>
+            )}
+          </Bloque>
+
           <Bloque titulo="Citas y visitas de hoy" color={TIPOS.cita.color} cantidad={citas.length}>
             {citas.length === 0 ? (
               <Vacio
@@ -247,7 +291,7 @@ export default function Hoy() {
             )}
           </Bloque>
 
-          <Bloque titulo="Tareas y recordatorios" color={TIPOS.tarea.color} cantidad={tareasPendientes}>
+          <Bloque titulo="Tareas y anotaciones" color={TIPOS.tarea.color} cantidad={tareasPendientes}>
             {tareas.length === 0 && atrasadas.length === 0 ? (
               <Vacio
                 texto="No hay tareas para hoy."
@@ -309,6 +353,16 @@ export default function Hoy() {
             }}
             onCancelar={() => setEditandoVenc(null)}
           />
+        )}
+      </Modal>
+
+      <Modal
+        abierto={Boolean(editandoRec)}
+        titulo={editandoRec?.id ? 'Editar recordatorio' : 'Nuevo recordatorio'}
+        onCerrar={() => setEditandoRec(null)}
+      >
+        {editandoRec && (
+          <FormRecordatorio inicial={editandoRec} onListo={alTerminarForm} onCancelar={() => setEditandoRec(null)} />
         )}
       </Modal>
 

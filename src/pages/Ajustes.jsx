@@ -217,10 +217,10 @@ export default function Ajustes() {
       )}
 
       <section className="bloque">
-        <h2 className="bloque-titulo">Cuándo avisar por mail</h2>
+        <h2 className="bloque-titulo">Avisos de vencimientos</h2>
         <p className="texto-suave">
-          Todas las mañanas, cerca de las 8, la agenda revisa los vencimientos sin pagar. Los que ya están pagados no
-          avisan nada.
+          Todas las mañanas, cerca de las 8 (y otra vez cerca de las 13), la agenda revisa los vencimientos sin pagar.
+          Los que ya están pagados no avisan nada. Los recordatorios no usan estos días: cada uno elige los suyos.
         </p>
 
         {config && (
@@ -291,10 +291,11 @@ export default function Ajustes() {
         ) : (
           <ul className="lista">
             {avisos.map((a) => (
-              <li key={a.id} className="ajustes-aviso">
-                <span className="fila-titulo">{a.vencimientos?.nombre ?? 'Vencimiento borrado'}</span>
+              <li key={a.clave} className="ajustes-aviso">
+                <span className="fila-titulo">{a.titulo}</span>
                 <span className="fila-meta">
-                  {nombreDelAviso(a)}, vence el {fechaCorta(a.fecha_vencimiento)}. Se mandó el{' '}
+                  {a.origen === 'recordatorio' ? 'Recordatorio' : 'Vencimiento'}. {nombreDelAviso(a)},{' '}
+                  {a.origen === 'recordatorio' ? 'para el' : 'vence el'} {fechaCorta(a.fecha)}. Se mandó el{' '}
                   {fechaHora.format(new Date(a.enviado_en))}.
                 </span>
               </li>

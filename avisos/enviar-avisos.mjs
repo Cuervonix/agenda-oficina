@@ -1,5 +1,5 @@
 // Programa que corre todos los días en GitHub Actions y manda por mail los
-// avisos de vencimientos.
+// avisos de vencimientos y de recordatorios.
 //
 // IMPORTANTE: el repositorio es público y lo que este programa escribe en
 // pantalla (el "log") lo puede ver cualquiera. Por eso NUNCA se escriben
@@ -37,6 +37,12 @@ function sumarDias(iso, n) {
 }
 function diasEntre(desde, hasta) {
   return Math.round((Date.parse(`${hasta}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86400000)
+}
+// "lunes 7 de diciembre"
+function fechaLarga(iso) {
+  return new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(
+    new Date(`${iso}T12:00:00Z`),
+  )
 }
 function fechaCorta(iso) {
   const [, m, d] = iso.split('-')
@@ -150,6 +156,62 @@ ${
   return { asunto, texto, cuerpo }
 }
 
+const REPETICIONES = {
+  diaria: 'Se repite todos los días',
+  semanal: 'Se repite todas las semanas',
+  mensual: 'Se repite todos los meses',
+  anual: 'Se repite todos los años',
+}
+
+function armarMailRecordatorio(r, dias) {
+  const cuando = fechaLarga(r.fecha) + (r.hora ? `, a las ${r.hora.slice(0, 5)} hs` : '')
+
+  let asunto
+  let frase
+  if (dias === 0) {
+    asunto = `Hoy: ${r.titulo}`
+    frase = `Recordá que hoy tenés pendiente: ${r.titulo}.`
+  } else {
+    const cuantos = dias === 1 ? 'Mañana' : `Faltan ${dias} días`
+    asunto = `${cuantos}: ${r.titulo}`
+    frase = `${dias === 1 ? 'Recordá que mañana' : `Recordá que en ${dias} días`} tenés pendiente: ${r.titulo}.`
+  }
+
+  const extras = [['Cuándo', cuando]]
+  if (REPETICIONES[r.repeticion]) extras.push(['Repetición', REPETICIONES[r.repeticion]])
+  if (r.detalle) extras.push(['Detalles', r.detalle])
+
+  const pie = 'Cuando esté hecho, tildalo en la agenda y no llegan más avisos.'
+  const texto = [
+    frase,
+    '',
+    ...extras.map(([k, val]) => `${k}: ${val}`),
+    '',
+    pie,
+    APP_URL ? `Abrir la agenda: ${APP_URL}` : '',
+  ]
+    .filter((l, i, arr) => l !== '' || arr[i - 1] !== '')
+    .join('\n')
+
+  const cuerpo = `<!doctype html>
+<html lang="es-AR"><body style="margin:0;padding:24px;background:#dfcfb2;font-family:Arial,Helvetica,sans-serif;color:#1a2b45;">
+<div style="max-width:560px;margin:0 auto;background:#faf6ef;border-radius:14px;padding:28px;border-top:6px solid #16606e;">
+<p style="margin:0 0 6px;font-size:14px;font-weight:bold;color:#16606e;">Recordatorio</p>
+<p style="margin:0 0 18px;font-size:21px;line-height:1.45;">${html(frase)}</p>
+<table style="border-collapse:collapse;margin:0 0 22px;font-size:16px;">${extras
+    .map(
+      ([k, val]) =>
+        `<tr><td style="padding:4px 16px 4px 0;color:#4a566b;vertical-align:top;">${html(k)}</td><td style="padding:4px 0;">${html(val).replace(/\n/g, '<br>')}</td></tr>`,
+    )
+    .join('')}</table>
+<p style="margin:0;font-size:15px;color:#4a566b;">${html(pie)}${
+    APP_URL ? ` <a href="${html(APP_URL)}" style="color:#24487a;">Abrir la agenda</a>` : ''
+  }</p>
+</div></body></html>`
+
+  return { asunto, texto, cuerpo }
+}
+
 // ---------- Programa principal ----------
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
@@ -206,19 +268,61 @@ async function main() {
       from: { name: 'Agenda de Oficina', address: GMAIL_USER },
       to: destinatarios,
       subject: 'Prueba de avisos de la Agenda de Oficina',
-      text: 'Si te llegó este mail, los avisos de vencimientos están bien configurados. No hace falta responder.',
+      text: 'Si te llegó este mail, los avisos de vencimientos y recordatorios están bien configurados. No hace falta responder.',
     })
     console.log('Mail de prueba enviado.')
     return
   }
+
+  const vencimientos = await avisarVencimientos(config, destinatarios, hoy)
+  const recordatorios = await avisarRecordatorios(destinatarios, hoy)
+
+  // Si algo falló, la tarea termina "en rojo" y GitHub le manda un mail al dueño del repositorio.
+  if (vencimientos.errores + recordatorios.errores > 0) process.exit(1)
+}
+
+// Manda un mail y lo anota en el registro. Primero se anota: si ya estaba
+// anotado, la base lo rechaza (es único) y no se manda de nuevo. Si el mail no
+// sale, se borra la anotación para que se intente en la próxima vuelta.
+async function anotarYMandar({ tabla, registro, destinatarios, mail, cuenta }) {
+  const { data, error } = await supabase.from(tabla).insert(registro).select('id').single()
+  if (error) {
+    if (error.code === '23505') {
+      cuenta.repetidos++
+      return
+    }
+    console.error(`No se pudo anotar un aviso (código ${error.code}).`)
+    cuenta.errores++
+    return
+  }
+  try {
+    await correo.sendMail({
+      from: { name: 'Agenda de Oficina', address: GMAIL_USER },
+      to: destinatarios,
+      subject: mail.asunto,
+      text: mail.texto,
+      html: mail.cuerpo,
+    })
+    cuenta.enviados++
+  } catch (e) {
+    await supabase.from(tabla).delete().eq('id', data.id)
+    console.error(`Un mail no se pudo mandar (código ${e.responseCode || e.code || 'desconocido'}).`)
+    cuenta.errores++
+  }
+}
+
+// ---------- Vencimientos ----------
+
+async function avisarVencimientos(config, destinatarios, hoy) {
+  const cuenta = { enviados: 0, repetidos: 0, errores: 0 }
 
   // Los "momentos" de aviso: por ejemplo [5, 3, 1, 0] (0 = el mismo día).
   const momentos = [...new Set([...(config.dias_previos ?? []), ...(config.aviso_mismo_dia ? [0] : [])])]
     .filter((n) => Number.isInteger(n) && n >= 0)
     .sort((a, b) => a - b)
   if (momentos.length === 0) {
-    console.log('No hay ningún aviso elegido en Ajustes. No se manda nada.')
-    return
+    console.log('Vencimientos: no hay ningún aviso elegido en Ajustes. No se manda nada.')
+    return cuenta
   }
 
   const hasta = sumarDias(hoy, momentos.at(-1))
@@ -232,12 +336,8 @@ async function main() {
   if (errVenc) fallar('No se pudieron leer los vencimientos', errVenc)
 
   console.log(
-    `Avisos elegidos (días antes): ${momentos.join(', ')}. Vencimientos sin pagar en ese rango: ${vencimientos.length}.`,
+    `Vencimientos: avisos elegidos (días antes): ${momentos.join(', ')}. Sin pagar en ese rango: ${vencimientos.length}.`,
   )
-
-  let enviados = 0
-  let repetidos = 0
-  let errores = 0
 
   for (const v of vencimientos) {
     const dias = diasEntre(hoy, v.fecha)
@@ -246,53 +346,68 @@ async function main() {
     // siguiente con los días que faltan de verdad.
     const momento = momentos.find((n) => n >= dias)
     if (momento === undefined) continue
-
-    // Primero se anota el aviso en el registro. Si ya estaba anotado, la base
-    // lo rechaza (es único) y no se manda de nuevo.
-    const { data: registro, error: errRegistro } = await supabase
-      .from('avisos_enviados')
-      .insert({
+    await anotarYMandar({
+      tabla: 'avisos_enviados',
+      registro: {
         vencimiento_id: v.id,
         tipo: dias === 0 ? 'mismo_dia' : 'previo',
         dias_antes: momento,
         fecha_vencimiento: v.fecha,
         destinatarios: destinatarios.length,
-      })
-      .select('id')
-      .single()
-    if (errRegistro) {
-      if (errRegistro.code === '23505') {
-        repetidos++
-        continue
-      }
-      console.error(`No se pudo anotar un aviso (código ${errRegistro.code}).`)
-      errores++
-      continue
-    }
-
-    const mail = armarMail(v, dias)
-    try {
-      await correo.sendMail({
-        from: { name: 'Agenda de Oficina', address: GMAIL_USER },
-        to: destinatarios,
-        subject: mail.asunto,
-        text: mail.texto,
-        html: mail.cuerpo,
-      })
-      enviados++
-    } catch (e) {
-      // No salió: se borra del registro para que se intente de nuevo mañana.
-      await supabase.from('avisos_enviados').delete().eq('id', registro.id)
-      console.error(`Un mail no se pudo mandar (código ${e.responseCode || e.code || 'desconocido'}).`)
-      errores++
-    }
+      },
+      destinatarios,
+      mail: armarMail(v, dias),
+      cuenta,
+    })
   }
 
   console.log(
-    `Listo. Mandados: ${enviados}. Ya mandados antes: ${repetidos}. Con error: ${errores}.`,
+    `Vencimientos listos. Mandados: ${cuenta.enviados}. Ya mandados antes: ${cuenta.repetidos}. Con error: ${cuenta.errores}.`,
   )
-  // Si algo falló, la tarea termina "en rojo" y GitHub le manda un mail al dueño del repositorio.
-  if (errores > 0) process.exit(1)
+  return cuenta
+}
+
+// ---------- Recordatorios ----------
+
+async function avisarRecordatorios(destinatarios, hoy) {
+  const cuenta = { enviados: 0, repetidos: 0, errores: 0 }
+
+  // Cada recordatorio elige sus días (como máximo 60 antes).
+  const { data: recordatorios, error } = await supabase
+    .from('recordatorios')
+    .select('id, titulo, detalle, fecha, hora, repeticion, dias_aviso')
+    .eq('estado', 'pendiente')
+    .gte('fecha', hoy)
+    .lte('fecha', sumarDias(hoy, 60))
+    .order('fecha', { ascending: true })
+  if (error) fallar('No se pudieron leer los recordatorios', error)
+
+  console.log(`Recordatorios pendientes en los próximos 60 días: ${recordatorios.length}.`)
+
+  for (const r of recordatorios) {
+    const momentos = [...new Set(r.dias_aviso ?? [])].filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b)
+    const dias = diasEntre(hoy, r.fecha)
+    // La misma regla que los vencimientos (y que el formulario de la app).
+    const momento = momentos.find((n) => n >= dias)
+    if (momento === undefined) continue
+    await anotarYMandar({
+      tabla: 'avisos_recordatorios',
+      registro: {
+        recordatorio_id: r.id,
+        fecha: r.fecha,
+        dias_antes: momento,
+        destinatarios: destinatarios.length,
+      },
+      destinatarios,
+      mail: armarMailRecordatorio(r, dias),
+      cuenta,
+    })
+  }
+
+  console.log(
+    `Recordatorios listos. Mandados: ${cuenta.enviados}. Ya mandados antes: ${cuenta.repetidos}. Con error: ${cuenta.errores}.`,
+  )
+  return cuenta
 }
 
 main().catch((e) => fallar('Error inesperado', e))

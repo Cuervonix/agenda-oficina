@@ -69,3 +69,13 @@ export function IconoAjustes() {
     </svg>
   )
 }
+
+export function IconoRecordatorios() {
+  return (
+    <svg {...base}>
+      <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5z" />
+      <path d="M10.2 20.5a2 2 0 0 0 3.6 0" />
+      <path d="M12 3.5v2" />
+    </svg>
+  )
+}

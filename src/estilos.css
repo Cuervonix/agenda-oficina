@@ -28,7 +28,8 @@
   /* Un color por tipo de cosa (todos oscuros, legibles sobre beige) */
   --t-cita: #24487a;
   --t-tarea: #2a6248;
-  --t-recordatorio: #8a6413;
+  --t-recordatorio: #8a6413; /* anotaciones (por dentro, tipo 'recordatorio') */
+  --t-aviso: #16606e;        /* recordatorios con aviso por mail */
   --t-vencimiento: #a33a2c;
   --t-visita: #6e4167;
   --t-nota: #5b6474;
@@ -2234,4 +2235,69 @@ button.pildora.activa {
 .barra-celu-salir.active {
   background: var(--verde);
   color: var(--hoja);
+}
+
+/* ---------- Recordatorios ---------- */
+
+/* Menú: en el celular se ve el nombre corto (el largo queda para los lectores de pantalla) */
+.menu-nombre-corto {
+  display: none;
+}
+@media (max-width: 760px) {
+  .menu-nombre {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .menu-nombre-corto {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.74rem;
+  }
+  .menu-lista {
+    gap: 0.15rem;
+  }
+  .menu-item {
+    padding-inline: 0.1rem;
+  }
+}
+
+.record-intro {
+  max-width: 44rem;
+  margin: -0.25rem 0 1rem;
+}
+.record-filtro {
+  margin-bottom: 1.25rem;
+}
+
+/* El renglón: igual que una tarea, con la tilde verde */
+.fila-recordatorio .fila-tarea-texto {
+  display: block;
+}
+.fila-recordatorio .fila-meta {
+  display: block;
+}
+.record-cuando {
+  display: inline-block;
+  margin-top: 0.2rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--t-aviso);
+}
+.record-cuando.atrasado {
+  color: var(--rojo);
+}
+
+/* Formulario: días de aviso */
+.selector-avisos {
+  margin-bottom: 1rem;
+}
+.selector-avisos .ayuda {
+  margin-top: 0.6rem;
 }

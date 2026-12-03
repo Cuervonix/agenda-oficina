@@ -81,12 +81,24 @@ Además manda avisos por mail a los 3 usuarios mientras un vencimiento siga sin 
   - La URL y la clave publishable salen de las **Variables** del repositorio (`VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`). También está `APP_URL` para el link de los mails.
   - Antes de publicar, el workflow busca `sb_secret_` seguido de caracteres en `dist` y frena si lo encuentra. No se busca el texto suelto porque supabase-js lo trae adentro.
   - Es instalable en el celular: `public/manifest.webmanifest` y los íconos en `public/`, generados del `icono.svg` (una hoja de almanaque). No hay service worker.
+- Etapa 7: **lista**. El usuario entró desde el sitio publicado y cargó la Site URL en Supabase. La guía de uso y el resumen de seguridad están en el Escritorio del usuario (`Guia de la Agenda.txt` y `Seguridad de la Agenda - resumen.txt`), **fuera del repositorio a propósito**: el repositorio es público.
 - Todas las consultas están en `src/lib/datos.js`. Las acciones que se repiten en varias pantallas (pagar con deshacer, tildar) están en `src/lib/acciones.js`.
+- Etapa 8 (Recordatorios). Quedan tres cosas separadas: **Recordatorios** (nuevos, con mail), **Anotaciones** (lo del día, con tilde y sin mail) y **Vencimientos** (como antes). Se descartó Google Apps Script: los mails salen del mismo programa de GitHub Actions.
+  - Parte A (base y pantallas): hecha. El 004 ya está cargado en Supabase y la app anduvo en la compu del usuario.
+  - Parte B (mails): hecha y subida, falta que llegue un mail de recordatorio de prueba. `enviar-avisos.mjs` tiene `avisarVencimientos` y `avisarRecordatorios`, que usan la misma regla del "momento" y el mismo `anotarYMandar` (primero anota, si el mail falla borra la anotación). El workflow se llama "Avisos por mail" y corre a las 8:00 y a las 13:00 de Argentina (`0 11` y `0 16` UTC). Ajustes muestra los últimos avisos de los dos tipos.
+  - Las "Anotaciones" se siguen guardando como `eventos.tipo = 'recordatorio'`: solo cambió el nombre en pantalla. Si se renombrara en la base, la versión publicada se rompería en Hoy (`TIPOS[tipo]` daría undefined).
+  - En la app, la clave de los recordatorios nuevos en `COLORES` y `NOMBRES` es `recordatorio_mail`. La función `buscar` los devuelve con origen `recordatorio`.
+  - La tabla `recordatorios` tiene: fecha (la próxima vez que toca), repeticion (`unica|diaria|semanal|mensual|anual`), `dias_aviso int[]` (0 = el mismo día; vacío = sin mail) y estado (`pendiente|hecho`).
+  - `marcar_recordatorio_hecho` crea el siguiente, que es el primero que cae hoy o más adelante. `deshacer_recordatorio` lo revierte. El registro de mails mandados es `avisos_recordatorios`.
+  - Pantalla `#/recordatorios?estado=hechos`. Hoy muestra los pendientes de hoy, los atrasados y los que ya están en su período de aviso.
+  - Los días de aviso de cada uno se calculan con la misma regla que el programa de mails (`fechasDeAviso` en `lib/recordatorios.js`).
+  - En el celular, el menú usa nombres cortos (Recordar, Venc., Caja).
+- Revisión de seguridad (diciembre de 2026): todo cerrado para el visitante sin usuario, nada secreto en el historial y 0 vulnerabilidades en las librerías. Queda pendiente activar Dependabot y la 2FA en las cuentas del usuario.
 
 ## Diseño (tokens)
 - Paleta pedida por el dueño: **beige, verde oscuro y azul oscuro, estilo moderno**.
 - Colores: fondo arena `#e9e1d3`, hoja `#faf6ef`, texto azul noche `#1a2b45`, verde monte `#1d4536` (menú `#15342a`) y rojo sello `#a33a2c` (solo para vencimientos).
-- Tipos de evento: cita `#24487a`, tarea `#2a6248`, recordatorio `#8a6413`, vencimiento `#a33a2c`, visita `#6e4167`, nota `#5b6474`.
+- Tipos de evento: cita `#24487a`, tarea `#2a6248`, anotación `#8a6413` (variable `--t-recordatorio`), vencimiento `#a33a2c`, visita `#6e4167`, nota `#5b6474`. Recordatorios con mail: petróleo `#16606e` (`--t-aviso`).
 - Letras: Atkinson Hyperlegible Next Variable para todo el texto, y Literata solo para el número del almanaque. Están instaladas con fontsource, sin depender de Google.
 - Estilo moderno: un menú verde que "flota" con las puntas redondeadas (radios 10, 14 y 22 px) y la sección activa marcada con una "píldora" arena. En el celular, el menú flota abajo. El login es una pantalla partida: panel verde con el almanaque y el formulario sobre arena.
 - El elemento distintivo es la hoja de almanaque (`src/components/Almanaque.jsx`). El resto, sobrio: sin tarjetas con sombra gris ni etiquetas en mayúsculas.

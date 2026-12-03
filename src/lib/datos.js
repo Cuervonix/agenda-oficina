@@ -6,7 +6,7 @@ function resultado({ data, error }) {
   return data
 }
 
-// ---------- Eventos (citas, tareas, recordatorios, visitas, notas) ----------
+// ---------- Eventos (citas, tareas, anotaciones, visitas, notas) ----------
 
 export async function eventosDeHoy(hoy) {
   const [delDia, atrasadas] = await Promise.all([
@@ -154,6 +154,58 @@ export async function deshacerPago(id) {
   return resultado(await supabase.rpc('deshacer_pago', { p_id: id }))
 }
 
+// ---------- Recordatorios (los de la sección "Recordatorios", con mail) ----------
+
+export async function listarRecordatorios(estado) {
+  let q = supabase.from('recordatorios').select('*').eq('estado', estado)
+  q =
+    estado === 'hecho'
+      ? q.order('hecho_en', { ascending: false }).limit(300)
+      : q.order('fecha', { ascending: true }).order('hora', { ascending: true, nullsFirst: true })
+  return resultado(await q)
+}
+
+// Pendientes hasta 60 días adelante (el aviso más anticipado posible):
+// la pantalla Hoy después filtra los que corresponde mostrar.
+export async function recordatoriosPendientesHasta(hasta) {
+  return resultado(
+    await supabase
+      .from('recordatorios')
+      .select('*')
+      .eq('estado', 'pendiente')
+      .lte('fecha', hasta)
+      .order('fecha', { ascending: true })
+      .order('hora', { ascending: true, nullsFirst: true }),
+  )
+}
+
+export async function guardarRecordatorio(r) {
+  const fila = {
+    titulo: r.titulo.trim(),
+    detalle: r.detalle?.trim() || null,
+    fecha: r.fecha,
+    hora: r.hora || null,
+    repeticion: r.repeticion,
+    dias_aviso: r.dias_aviso,
+  }
+  if (r.id) {
+    return resultado(await supabase.from('recordatorios').update(fila).eq('id', r.id).select().single())
+  }
+  return resultado(await supabase.from('recordatorios').insert(fila).select().single())
+}
+
+export async function borrarRecordatorio(id) {
+  return resultado(await supabase.from('recordatorios').delete().eq('id', id))
+}
+
+export async function marcarRecordatorioHecho(id) {
+  return resultado(await supabase.rpc('marcar_recordatorio_hecho', { p_id: id }))
+}
+
+export async function deshacerRecordatorio(id) {
+  return resultado(await supabase.rpc('deshacer_recordatorio', { p_id: id }))
+}
+
 // ---------- Caja diaria ----------
 
 export const CUENTAS = { efectivo: 'Efectivo', mercadopago: 'Mercado Pago' }
@@ -247,14 +299,40 @@ export async function guardarAvisosDeMiembro(userId, { email_avisos, recibe_avis
   )
 }
 
+// Los últimos mails mandados, de vencimientos y de recordatorios juntos:
+// [{ clave, origen, titulo, dias_antes, fecha, enviado_en }]
 export async function ultimosAvisos(cantidad = 8) {
-  return resultado(
-    await supabase
+  const [venc, rec] = await Promise.all([
+    supabase
       .from('avisos_enviados')
       .select('id, tipo, dias_antes, fecha_vencimiento, enviado_en, vencimientos(nombre)')
       .order('enviado_en', { ascending: false })
       .limit(cantidad),
-  )
+    supabase
+      .from('avisos_recordatorios')
+      .select('id, dias_antes, fecha, enviado_en, recordatorios(titulo)')
+      .order('enviado_en', { ascending: false })
+      .limit(cantidad),
+  ])
+  const lista = [
+    ...resultado(venc).map((a) => ({
+      clave: `v${a.id}`,
+      origen: 'vencimiento',
+      titulo: a.vencimientos?.nombre ?? 'Vencimiento borrado',
+      dias_antes: a.dias_antes ?? (a.tipo === 'mismo_dia' ? 0 : null),
+      fecha: a.fecha_vencimiento,
+      enviado_en: a.enviado_en,
+    })),
+    ...resultado(rec).map((a) => ({
+      clave: `r${a.id}`,
+      origen: 'recordatorio',
+      titulo: a.recordatorios?.titulo ?? 'Recordatorio borrado',
+      dias_antes: a.dias_antes,
+      fecha: a.fecha,
+      enviado_en: a.enviado_en,
+    })),
+  ]
+  return lista.sort((a, b) => b.enviado_en.localeCompare(a.enviado_en)).slice(0, cantidad)
 }
 
 // ---------- Calendario y buscador ----------
@@ -272,7 +350,7 @@ async function todasLasFilas(armarConsulta) {
 }
 
 export async function agendaEntre(desde, hasta) {
-  const [eventos, vencimientos] = await Promise.all([
+  const [eventos, vencimientos, recordatorios] = await Promise.all([
     todasLasFilas(() =>
       supabase
         .from('eventos')
@@ -292,8 +370,18 @@ export async function agendaEntre(desde, hasta) {
         .order('fecha', { ascending: true })
         .order('id', { ascending: true }),
     ),
+    todasLasFilas(() =>
+      supabase
+        .from('recordatorios')
+        .select('*')
+        .gte('fecha', desde)
+        .lte('fecha', hasta)
+        .order('fecha', { ascending: true })
+        .order('hora', { ascending: true, nullsFirst: true })
+        .order('id', { ascending: true }),
+    ),
   ])
-  return { eventos, vencimientos }
+  return { eventos, vencimientos, recordatorios }
 }
 
 export async function buscar(texto) {

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { agendaEntre, mensajeDeError } from '../lib/datos.js'
 import { hoyISO } from '../lib/fechas.js'
 import { MESES, moverAnio, moverMes, partes, semanasDelMes } from '../lib/calendario.js'
-import { pagarConDeshacer, tildarTarea } from '../lib/acciones.js'
+import { pagarConDeshacer, tildarRecordatorio, tildarTarea } from '../lib/acciones.js'
 import { COLORES, NOMBRES, ORDEN_LEYENDA } from '../lib/tipos.js'
 import { usarRecarga } from '../lib/usarRecarga.js'
 import AnioGrilla from '../components/AnioGrilla.jsx'
@@ -11,6 +11,7 @@ import Aviso from '../components/Aviso.jsx'
 import Buscador from '../components/Buscador.jsx'
 import DetalleDia from '../components/DetalleDia.jsx'
 import FormEvento from '../components/FormEvento.jsx'
+import FormRecordatorio from '../components/FormRecordatorio.jsx'
 import MesGrilla from '../components/MesGrilla.jsx'
 import Modal from '../components/Modal.jsx'
 import FormVencimiento from '../components/FormVencimiento.jsx'
@@ -25,8 +26,8 @@ function Flecha({ izquierda }) {
   )
 }
 
-// Agrupa citas, tareas y vencimientos por día
-function agruparPorDia(eventos, vencimientos) {
+// Agrupa citas, tareas, vencimientos y recordatorios por día
+function agruparPorDia(eventos, vencimientos, recordatorios) {
   const porDia = new Map()
   const sumar = (f, item) => {
     if (!porDia.has(f)) porDia.set(f, [])
@@ -34,6 +35,9 @@ function agruparPorDia(eventos, vencimientos) {
   }
   for (const v of vencimientos) {
     sumar(v.fecha, { clave: `v${v.id}`, origen: 'vencimiento', tipo: 'vencimiento', titulo: v.nombre, listo: v.estado === 'pagado', dato: v })
+  }
+  for (const r of recordatorios ?? []) {
+    sumar(r.fecha, { clave: `r${r.id}`, origen: 'recordatorio', tipo: 'recordatorio_mail', titulo: r.titulo, hora: r.hora, listo: r.estado === 'hecho', dato: r })
   }
   for (const e of eventos) {
     sumar(e.fecha, { clave: `e${e.id}`, origen: 'evento', tipo: e.tipo, titulo: e.titulo, hora: e.hora, listo: e.hecho, dato: e })
@@ -48,10 +52,11 @@ export default function Calendario() {
   const vista = params.get('vista') === 'anio' ? 'anio' : 'mes'
   const { anio, mes } = partes(fecha)
 
-  const [datos, setDatos] = useState({ eventos: [], vencimientos: [] })
+  const [datos, setDatos] = useState({ eventos: [], vencimientos: [], recordatorios: [] })
   const [error, setError] = useState('')
   const [editando, setEditando] = useState(null)
   const [editandoVenc, setEditandoVenc] = useState(null)
+  const [editandoRec, setEditandoRec] = useState(null)
   const [aviso, setAviso] = useState(null)
   const cerrarAviso = useCallback(() => setAviso(null), [])
   const detalleRef = useRef(null)
@@ -86,7 +91,7 @@ export default function Calendario() {
   }, [cargar])
   usarRecarga(cargar)
 
-  const porDia = useMemo(() => agruparPorDia(datos.eventos, datos.vencimientos), [datos])
+  const porDia = useMemo(() => agruparPorDia(datos.eventos, datos.vencimientos, datos.recordatorios), [datos])
 
   function ir(cambios) {
     setParams(
@@ -176,6 +181,8 @@ export default function Calendario() {
             onAgregar={() => setEditando({ tipo: 'cita', fecha })}
             onAbrir={setEditando}
             onAbrirVencimiento={setEditandoVenc}
+            onAbrirRecordatorio={setEditandoRec}
+            onTildarRecordatorio={(r) => tildarRecordatorio(r, acciones)}
             onTildar={(t) => tildarTarea(t, acciones)}
             onPagar={(v) => pagarConDeshacer(v, acciones)}
           />
@@ -217,6 +224,20 @@ export default function Calendario() {
               cargar()
             }}
             onCancelar={() => setEditandoVenc(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal abierto={Boolean(editandoRec)} titulo="Editar recordatorio" onCerrar={() => setEditandoRec(null)}>
+        {editandoRec && (
+          <FormRecordatorio
+            inicial={editandoRec}
+            onListo={(texto) => {
+              setEditandoRec(null)
+              setAviso({ texto })
+              cargar()
+            }}
+            onCancelar={() => setEditandoRec(null)}
           />
         )}
       </Modal>

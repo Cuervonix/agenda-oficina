@@ -1,16 +1,19 @@
-# Tarea diaria: manda los avisos de vencimientos por mail.
-# Corre todos los días a las 11:00 UTC (8:00 de Argentina). GitHub puede
+# Tarea diaria: manda por mail los avisos de vencimientos y de recordatorios.
+# Corre todos los días a las 8:00 y a las 13:00 de Argentina (11:00 y 16:00 UTC).
+# La vuelta del mediodía manda lo que se cargó a la mañana para ese mismo día
+# (nunca repite un aviso: cada uno queda anotado en la base). GitHub puede
 # atrasarla un rato cuando está cargado.
-# También se puede correr a mano: pestaña Actions > "Avisos de vencimientos" > Run workflow.
+# También se puede correr a mano: pestaña Actions > "Avisos por mail" > Run workflow.
 #
 # Las claves salen de los Secrets del repositorio (Settings > Secrets and variables > Actions).
 # Nunca se escriben acá.
 
-name: Avisos de vencimientos
+name: Avisos por mail
 
 on:
   schedule:
     - cron: '0 11 * * *'
+    - cron: '0 16 * * *'
   workflow_dispatch:
     inputs:
       modo:
