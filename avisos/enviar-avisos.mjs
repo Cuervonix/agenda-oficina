@@ -94,7 +94,19 @@ function casillaReal(email) {
 
 // ---------- Armado del mail ----------
 
-function armarMail(v, dias) {
+// "Servicios / Casas" y el color de la categoría (el suyo o el de la de arriba)
+function datosDeCategoria(id, categorias) {
+  const c = categorias.get(id)
+  if (!c) return null
+  const padre = c.padre_id ? categorias.get(c.padre_id) : null
+  const valido = (x) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x : null)
+  return {
+    nombre: padre ? `${padre.nombre} / ${c.nombre}` : c.nombre,
+    color: valido(c.color) || valido(padre?.color),
+  }
+}
+
+function armarMail(v, dias, categorias) {
   const fecha = fechaCorta(v.fecha)
   const tieneMonto = v.monto !== null && v.monto !== undefined
   const link = v.link_pago ? linkSeguro(v.link_pago) : null
@@ -111,7 +123,8 @@ function armarMail(v, dias) {
   }
 
   const extras = []
-  if (v.categorias?.nombre) extras.push(['Categoría', v.categorias.nombre])
+  const categoria = datosDeCategoria(v.categoria_id, categorias)
+  if (categoria) extras.push(['Categoría', categoria.nombre])
   if (v.nro_cliente) extras.push(['Usuario o nro. de cliente', v.nro_cliente])
   if (v.notas) extras.push(['Notas', v.notas])
 
@@ -143,7 +156,11 @@ ${
     ? `<table style="border-collapse:collapse;margin:0 0 22px;font-size:16px;">${extras
         .map(
           ([k, val]) =>
-            `<tr><td style="padding:4px 16px 4px 0;color:#4a566b;vertical-align:top;">${html(k)}</td><td style="padding:4px 0;">${html(val).replace(/\n/g, '<br>')}</td></tr>`,
+            `<tr><td style="padding:4px 16px 4px 0;color:#4a566b;vertical-align:top;">${html(k)}</td><td style="padding:4px 0;">${
+              k === 'Categoría' && categoria?.color
+                ? `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${categoria.color};margin-right:8px;vertical-align:-1px;"></span>`
+                : ''
+            }${html(val).replace(/\n/g, '<br>')}</td></tr>`,
         )
         .join('')}</table>`
     : ''
@@ -328,12 +345,17 @@ async function avisarVencimientos(config, destinatarios, hoy) {
   const hasta = sumarDias(hoy, momentos.at(-1))
   const { data: vencimientos, error: errVenc } = await supabase
     .from('vencimientos')
-    .select('id, nombre, fecha, monto, link_pago, nro_cliente, notas, categorias(nombre)')
+    .select('id, nombre, fecha, monto, link_pago, nro_cliente, notas, categoria_id')
     .eq('estado', 'pendiente')
     .gte('fecha', hoy)
     .lte('fecha', hasta)
     .order('fecha', { ascending: true })
   if (errVenc) fallar('No se pudieron leer los vencimientos', errVenc)
+
+  // Todas las categorías (con '*' anda aunque todavía no exista el casillero "color")
+  const { data: filasCategorias, error: errCat } = await supabase.from('categorias').select('*')
+  if (errCat) fallar('No se pudieron leer las categorías', errCat)
+  const categorias = new Map(filasCategorias.map((c) => [c.id, c]))
 
   console.log(
     `Vencimientos: avisos elegidos (días antes): ${momentos.join(', ')}. Sin pagar en ese rango: ${vencimientos.length}.`,
@@ -356,7 +378,7 @@ async function avisarVencimientos(config, destinatarios, hoy) {
         destinatarios: destinatarios.length,
       },
       destinatarios,
-      mail: armarMail(v, dias),
+      mail: armarMail(v, dias, categorias),
       cuenta,
     })
   }

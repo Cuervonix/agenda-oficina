@@ -1,6 +1,13 @@
 import { useState } from 'react'
-import { armarArbol } from '../lib/categorias.js'
-import { borrarCategoria, contarVencimientosEn, crearCategoria, mensajeDeError, renombrarCategoria } from '../lib/datos.js'
+import { armarArbol, colorValido, PALETA_CATEGORIAS } from '../lib/categorias.js'
+import {
+  borrarCategoria,
+  cambiarColorCategoria,
+  contarVencimientosEn,
+  crearCategoria,
+  mensajeDeError,
+  renombrarCategoria,
+} from '../lib/datos.js'
 
 // Crear, renombrar y borrar categorías y subcategorías.
 export default function AdminCategorias({ categorias, onCambio }) {
@@ -9,6 +16,7 @@ export default function AdminCategorias({ categorias, onCambio }) {
   const [agregandoEn, setAgregandoEn] = useState(null) // id de la categoría padre, o 'raiz'
   const [nuevoNombre, setNuevoNombre] = useState('')
   const [borrando, setBorrando] = useState(null) // { categoria, subcategorias, vencimientos }
+  const [eligiendoColor, setEligiendoColor] = useState(null) // id de la categoría
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState('')
 
@@ -43,6 +51,10 @@ export default function AdminCategorias({ categorias, onCambio }) {
       setAgregandoEn(null)
       setNuevoNombre('')
     }
+  }
+
+  async function elegirColor(categoria, color) {
+    if (await hacer(() => cambiarColorCategoria(categoria.id, color))) setEligiendoColor(null)
   }
 
   async function prepararBorrado(categoria) {
@@ -82,8 +94,20 @@ export default function AdminCategorias({ categorias, onCambio }) {
       )
     }
     return (
+      <>
       <div className={sub ? 'cat-fila sub' : 'cat-fila'}>
+        {!sub && <span className="punto-cat grande" style={{ '--c': arbol.colorDe(c.id) }} aria-hidden="true" />}
         <span className="cat-nombre">{c.nombre}</span>
+        {!sub && (
+          <button
+            type="button"
+            className="boton-texto"
+            aria-expanded={eligiendoColor === c.id}
+            onClick={() => setEligiendoColor(eligiendoColor === c.id ? null : c.id)}
+          >
+            Color
+          </button>
+        )}
         <button type="button" className="boton-texto" onClick={() => setRenombrando({ id: c.id, nombre: c.nombre })}>
           Renombrar
         </button>
@@ -91,6 +115,29 @@ export default function AdminCategorias({ categorias, onCambio }) {
           Borrar
         </button>
       </div>
+      {eligiendoColor === c.id && (
+        <div className="cat-colores" role="group" aria-label={`Color de ${c.nombre}`}>
+          {PALETA_CATEGORIAS.map((p) => (
+            <button
+              key={p.color}
+              type="button"
+              className="cat-color"
+              style={{ '--c': p.color }}
+              aria-pressed={colorValido(c.color) === p.color}
+              aria-label={p.nombre}
+              title={p.nombre}
+              disabled={trabajando}
+              onClick={() => elegirColor(c, p.color)}
+            />
+          ))}
+          {c.color && (
+            <button type="button" className="boton-texto" disabled={trabajando} onClick={() => elegirColor(c, null)}>
+              Sin color
+            </button>
+          )}
+        </div>
+      )}
+      </>
     )
   }
 

@@ -22,7 +22,7 @@ export default function FormVencimiento({ inicial, onListo, onCancelar }) {
   const [nombre, setNombre] = useState(inicial?.nombre || '')
   const [categoriaId, setCategoriaId] = useState(inicial?.categoria_id || '')
   const [fecha, setFecha] = useState(inicial?.fecha || hoyISO())
-  const [repeticion, setRepeticion] = useState(inicial?.repeticion || 'mensual')
+  const [repeticion, setRepeticion] = useState(inicial?.repeticion || 'unica') // los nuevos arrancan en "Una sola vez"
   const [cada, setCada] = useState(inicial?.repeticion_cada || 3)
   const [unidad, setUnidad] = useState(inicial?.repeticion_unidad || 'meses')
   const [monto, setMonto] = useState(montoParaEditar(inicial?.monto))

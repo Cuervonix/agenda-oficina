@@ -85,7 +85,7 @@ Además manda avisos por mail a los 3 usuarios mientras un vencimiento siga sin 
 - Todas las consultas están en `src/lib/datos.js`. Las acciones que se repiten en varias pantallas (pagar con deshacer, tildar) están en `src/lib/acciones.js`.
 - Etapa 8 (Recordatorios). Quedan tres cosas separadas: **Recordatorios** (nuevos, con mail), **Anotaciones** (lo del día, con tilde y sin mail) y **Vencimientos** (como antes). Se descartó Google Apps Script: los mails salen del mismo programa de GitHub Actions.
   - Parte A (base y pantallas): hecha. El 004 ya está cargado en Supabase y la app anduvo en la compu del usuario.
-  - Parte B (mails): hecha y subida, falta que llegue un mail de recordatorio de prueba. `enviar-avisos.mjs` tiene `avisarVencimientos` y `avisarRecordatorios`, que usan la misma regla del "momento" y el mismo `anotarYMandar` (primero anota, si el mail falla borra la anotación). El workflow se llama "Avisos por mail" y corre a las 8:00 y a las 13:00 de Argentina (`0 11` y `0 16` UTC). Ajustes muestra los últimos avisos de los dos tipos.
+  - Parte B (mails): **lista y probada**: llegó el mail de recordatorio de prueba. `enviar-avisos.mjs` tiene `avisarVencimientos` y `avisarRecordatorios`, que usan la misma regla del "momento" y el mismo `anotarYMandar` (primero anota, si el mail falla borra la anotación). El workflow se llama "Avisos por mail" y corre a las 8:00 y a las 13:00 de Argentina (`0 11` y `0 16` UTC). Ajustes muestra los últimos avisos de los dos tipos.
   - Las "Anotaciones" se siguen guardando como `eventos.tipo = 'recordatorio'`: solo cambió el nombre en pantalla. Si se renombrara en la base, la versión publicada se rompería en Hoy (`TIPOS[tipo]` daría undefined).
   - En la app, la clave de los recordatorios nuevos en `COLORES` y `NOMBRES` es `recordatorio_mail`. La función `buscar` los devuelve con origen `recordatorio`.
   - La tabla `recordatorios` tiene: fecha (la próxima vez que toca), repeticion (`unica|diaria|semanal|mensual|anual`), `dias_aviso int[]` (0 = el mismo día; vacío = sin mail) y estado (`pendiente|hecho`).
@@ -93,7 +93,14 @@ Además manda avisos por mail a los 3 usuarios mientras un vencimiento siga sin 
   - Pantalla `#/recordatorios?estado=hechos`. Hoy muestra los pendientes de hoy, los atrasados y los que ya están en su período de aviso.
   - Los días de aviso de cada uno se calculan con la misma regla que el programa de mails (`fechasDeAviso` en `lib/recordatorios.js`).
   - En el celular, el menú usa nombres cortos (Recordar, Venc., Caja).
-- Revisión de seguridad (diciembre de 2026): todo cerrado para el visitante sin usuario, nada secreto en el historial y 0 vulnerabilidades en las librerías. Queda pendiente activar Dependabot y la 2FA en las cuentas del usuario.
+- Etapa 9 (Mejoras en Vencimientos, diciembre de 2026): **lista y subida**. El 005 ya está cargado en Supabase. Falta que el usuario la pruebe en el sitio.
+  - El 005 agrega `categorias.color` (opcional, solo `#rrggbb`) y las categorías Hacienda, Alimentos, Remate y Créditos, con su color (si ya existe una con ese nombre, no la duplica). Las categorías viejas quedan sin color (gris) hasta que se elija uno en "Editar categorías" > "Color". Las subcategorías usan el color de la de arriba (`arbol.colorDe`). La paleta está en `PALETA_CATEGORIAS` y no tiene verdes, porque el verde es "pagado".
+  - La app y los mails piden las categorías con `*`, así que siguen andando aunque el 005 no se haya corrido.
+  - La lista se agrupa por mes. Cada mes muestra "Total a pagar", "Pagado | Falta" y "N sin importe cargado", calculados sobre el mes completo (todas las categorías, pagados y pendientes), aunque haya filtro o búsqueda. Las cuentas están en `src/lib/vencimientos.js`.
+  - Como cada vencimiento que se repite tiene una sola fila (la siguiente nace al pagarlo), la app calcula las próximas fechas ("Previsto", sin botón) con la misma cuenta que `marcar_pagado`. Se muestran hasta dentro de 2 meses, o hasta el último pendiente real, con un máximo de 12 meses.
+  - Vencimientos tiene un buscador propio que filtra sin conectarse a la base.
+  - Los vencimientos nuevos arrancan en "Una sola vez".
+- Revisión de seguridad (diciembre de 2026): todo cerrado para el visitante sin usuario, nada secreto en el historial y 0 vulnerabilidades en las librerías. Dependabot está activado (alertas y arreglos automáticos, que llegan como pull requests y no se aplican solos). Queda pendiente que el usuario active la 2FA en sus cuentas y revise el Security Advisor de Supabase.
 
 ## Diseño (tokens)
 - Paleta pedida por el dueño: **beige, verde oscuro y azul oscuro, estilo moderno**.

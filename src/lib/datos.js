@@ -84,6 +84,20 @@ export async function listarVencimientos(estado) {
   )
 }
 
+// Los pagados entre dos fechas (para el total de cada mes)
+export async function vencimientosPagadosEntre(desde, hasta) {
+  return todasLasFilas(() =>
+    supabase
+      .from('vencimientos')
+      .select('id, fecha, monto, estado')
+      .eq('estado', 'pagado')
+      .gte('fecha', desde)
+      .lte('fecha', hasta)
+      .order('fecha', { ascending: true })
+      .order('id', { ascending: true }),
+  )
+}
+
 export async function guardarVencimiento(v) {
   const fila = {
     nombre: v.nombre.trim(),
@@ -113,7 +127,8 @@ export async function listarCategorias() {
   return resultado(
     await supabase
       .from('categorias')
-      .select('id, nombre, padre_id, orden')
+      // Con '*' sigue andando aunque todavía no se haya corrido el SQL 005 (color)
+      .select('*')
       .order('orden', { ascending: true })
       .order('nombre', { ascending: true }),
   )
@@ -131,6 +146,10 @@ export async function crearCategoria(nombre, padreId, orden) {
 
 export async function renombrarCategoria(id, nombre) {
   return resultado(await supabase.from('categorias').update({ nombre: nombre.trim() }).eq('id', id))
+}
+
+export async function cambiarColorCategoria(id, color) {
+  return resultado(await supabase.from('categorias').update({ color: color || null }).eq('id', id))
 }
 
 export async function borrarCategoria(id) {

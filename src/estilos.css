@@ -1773,6 +1773,153 @@ button.pildora.activa {
   gap: 0.5rem;
 }
 
+/* Color de cada categoría (puntito) */
+.punto-cat {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--c);
+  vertical-align: 0.02em;
+  flex-shrink: 0;
+}
+.pestanias .punto-cat {
+  margin-right: -0.1rem;
+}
+.punto-cat.grande {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0;
+}
+
+.venc-buscador {
+  margin-bottom: 1rem;
+}
+
+/* Cabecera de cada mes, con el total */
+.venc-mes-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 0.2rem;
+  border-bottom: 2px solid var(--linea);
+}
+.venc-mes-cabecera .bloque-titulo {
+  flex-wrap: wrap;
+  margin: 0.15rem 0 0;
+}
+.venc-etiqueta-atraso {
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: var(--rojo-claro);
+  color: var(--rojo);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.venc-mes-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  text-align: right;
+  min-width: min(100%, 17rem);
+}
+.venc-mes-total p {
+  margin: 0;
+}
+.venc-mes-total-grande {
+  font-size: 1.3rem;
+  font-weight: 650;
+}
+.venc-mes-total-grande strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.venc-mes-total-detalle {
+  color: var(--azul-suave);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.venc-mes-total-detalle span {
+  white-space: nowrap;
+}
+.venc-mes-barra {
+  width: 100%;
+  max-width: 17rem;
+  height: 0.4rem;
+  margin: 0.2rem 0 0.1rem;
+  border-radius: 999px;
+  background: var(--hoja-2);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  overflow: hidden;
+}
+.venc-mes-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--verde);
+}
+.venc-mes-nota {
+  color: var(--azul-suave);
+  font-size: 0.88rem;
+}
+.venc-mes-vacio {
+  margin: 0.9rem 0 0.2rem;
+}
+
+/* Fechas previstas de los que se repiten (todavía no existen en la base) */
+.venc-fila.prevista {
+  opacity: 0.82;
+}
+.venc-fijo,
+.venc-fijo:hover {
+  cursor: default;
+  background: none;
+}
+.venc-fila.prevista .venc-fecha {
+  background: none;
+  border: 2px dashed var(--linea-fuerte);
+  box-shadow: none;
+}
+.venc-previsto {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--azul-suave);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+/* Elegir el color de una categoría */
+.cat-colores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0 0.6rem;
+}
+.cat-color {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c);
+  cursor: pointer;
+}
+.cat-color[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px var(--hoja),
+    0 0 0 5px var(--azul);
+}
+.cat-color:focus-visible {
+  outline: 3px solid var(--t-cita);
+  outline-offset: 3px;
+}
+
 /* Formulario de vencimiento */
 .ayuda {
   display: block;
@@ -1882,6 +2029,14 @@ button.pildora.activa {
   .venc-filtros-der {
     width: 100%;
     justify-content: space-between;
+  }
+  .venc-mes-total {
+    align-items: flex-start;
+    text-align: left;
+    width: 100%;
+  }
+  .venc-mes-barra {
+    max-width: none;
   }
 }
 

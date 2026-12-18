@@ -7,7 +7,7 @@ import FilaTarea from './FilaTarea.jsx'
 
 // Lo que hay cargado en un día, con la opción de agregar algo nuevo.
 const DetalleDia = forwardRef(function DetalleDia(
-  { fecha, hoy, items, onAgregar, onAbrir, onAbrirVencimiento, onAbrirRecordatorio, onTildar, onTildarRecordatorio, onPagar },
+  { fecha, hoy, items, categorias, onAgregar, onAbrir, onAbrirVencimiento, onAbrirRecordatorio, onTildar, onTildarRecordatorio, onPagar },
   ref,
 ) {
   const titulo = fechaLarga(fecha)
@@ -31,15 +31,27 @@ const DetalleDia = forwardRef(function DetalleDia(
             if (it.origen === 'vencimiento') {
               const v = it.dato
               const link = linkSeguro(v.link_pago)
+              const ruta = categorias?.rutaDe(v.categoria_id) || v.categorias?.nombre
               return (
                 <li key={it.clave} className={v.estado === 'pagado' ? 'detalle-venc pagado' : 'detalle-venc'}>
                   <span className="marca" style={{ '--c': COLORES.vencimiento }} aria-hidden="true" />
                   <button type="button" className="detalle-venc-info" onClick={() => onAbrirVencimiento(v)}>
                     <span className="fila-titulo">{v.nombre}</span>
                     <span className="fila-meta">
-                      {['Vencimiento', v.categorias?.nombre, v.monto != null ? pesos(v.monto) : null, v.estado === 'pagado' ? 'Pagado' : 'Pendiente']
+                      Vencimiento
+                      {ruta && (
+                        <>
+                          {' / '}
+                          {categorias?.porId.has(v.categoria_id) && (
+                            <span className="punto-cat" style={{ '--c': categorias.colorDe(v.categoria_id) }} aria-hidden="true" />
+                          )}
+                          {ruta}
+                        </>
+                      )}
+                      {[v.monto != null ? pesos(v.monto) : null, v.estado === 'pagado' ? 'Pagado' : 'Pendiente']
                         .filter(Boolean)
-                        .join(' / ')}
+                        .map((t) => ` / ${t}`)
+                        .join('')}
                     </span>
                   </button>
                   {v.estado === 'pendiente' && (

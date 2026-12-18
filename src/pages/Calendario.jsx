@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { agendaEntre, mensajeDeError } from '../lib/datos.js'
+import { agendaEntre, listarCategorias, mensajeDeError } from '../lib/datos.js'
+import { armarArbol } from '../lib/categorias.js'
 import { hoyISO } from '../lib/fechas.js'
 import { MESES, moverAnio, moverMes, partes, semanasDelMes } from '../lib/calendario.js'
 import { pagarConDeshacer, tildarRecordatorio, tildarTarea } from '../lib/acciones.js'
@@ -53,6 +54,7 @@ export default function Calendario() {
   const { anio, mes } = partes(fecha)
 
   const [datos, setDatos] = useState({ eventos: [], vencimientos: [], recordatorios: [] })
+  const [categorias, setCategorias] = useState([])
   const [error, setError] = useState('')
   const [editando, setEditando] = useState(null)
   const [editandoVenc, setEditandoVenc] = useState(null)
@@ -76,9 +78,11 @@ export default function Calendario() {
   const cargar = useCallback(async () => {
     const n = ++pedido.current
     try {
-      const r = await agendaEntre(desde, hasta)
+      // Las categorías, para mostrar el color de cada vencimiento en el detalle del día
+      const [r, cats] = await Promise.all([agendaEntre(desde, hasta), listarCategorias()])
       if (n === pedido.current) {
         setDatos(r)
+        setCategorias(cats)
         setError('')
       }
     } catch (e) {
@@ -91,6 +95,7 @@ export default function Calendario() {
   }, [cargar])
   usarRecarga(cargar)
 
+  const arbol = useMemo(() => armarArbol(categorias), [categorias])
   const porDia = useMemo(() => agruparPorDia(datos.eventos, datos.vencimientos, datos.recordatorios), [datos])
 
   function ir(cambios) {
@@ -178,6 +183,7 @@ export default function Calendario() {
             fecha={fecha}
             hoy={hoy}
             items={porDia.get(fecha) ?? []}
+            categorias={arbol}
             onAgregar={() => setEditando({ tipo: 'cita', fecha })}
             onAbrir={setEditando}
             onAbrirVencimiento={setEditandoVenc}
